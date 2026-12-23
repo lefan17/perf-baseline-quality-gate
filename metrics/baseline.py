@@ -39,8 +39,23 @@ secret、不需要任何额外权限。
 本机 79.99ms）。如果拿机器不同就把 R3 判成不可比，这条规则在 CI 上会永远
 是 `[SKIP]` —— 那正是本次要修的病。
 
-所以机器的处理方式是**印出来给人看**（`baseline import` 会打印它），
-由人决定要不要重设基线；而不是替人下结论。
+## 但机器不一致必须被**判定链**看见（P-33）
+
+只把机器"印出来给人看"是不够的：2026-10-26 起 CI 连续 8 次定时任务全红，
+原因是基线量于 `Linux-6.17.0-1022-azure / 4 核`（Azure），而 runner 已经换成
+`Linux-7.0.0-1018-aws`（AWS，`Region: us-east-1`）—— 跨云厂商、跨内核，
+绝对值本就不可比，却仍受 10% 容忍带约束。
+
+所以这里提供 `platform_mismatch()`：判定时比一次机器，**不一致就把 R3 降级为
+只报数并打醒目警告**（`severity=WARNING`，劣化项与百分比照旧打印、照旧入库），
+而不是硬红、也不是判 `[SKIP]`。三条都不动的理由：
+
+* 不硬红 —— 红的是"两台机器不同"，不是代码变慢，会训练所有人忽略红灯；
+* 不判 `[SKIP]` —— 那会让 CI 上的 R3 永久无效，等于把已经修好的价值扔掉；
+* 不改阈值、不改基线 —— 基线数字本身没错，错的是拿它比不同机器。
+
+重设基线仍然是**人的显式动作**（`baseline set` + `baseline export` + 提交快照），
+CI 只提供证据与告警。
 """
 
 from __future__ import annotations
@@ -70,7 +85,10 @@ def snapshot_of(kind: str, label: str, platform_info: dict | None = None) -> dic
         "set_at": b["set_at"],
         "metrics": b["metrics"],
         "config": b["config"],
-        "platform": platform_info or {},
+        # 优先用调用方给的「量出这条基线的那台机器」；没给就退回库里存的那份。
+        # 两者都没有才写空对象 —— 空对象在判定链里表示「无从判断」，
+        # 不会被当成「机器相同」（见 platform_mismatch）。
+        "platform": platform_info or b.get("platform") or {},
     }
 
 
@@ -111,6 +129,42 @@ def load_file(path: Path) -> dict:
     return parse(path.read_text(encoding="utf-8"))
 
 
+def platform_mismatch(baseline_platform: dict | None, current_platform: dict | None) -> str | None:
+    """比"基线量在哪台机器"与"本轮在哪台机器"，不一致时返回一句人话，否则 None。
+
+    ## 为什么这个判定必须存在
+
+    2026-10-26 起 `quality-gate.yml` 的定时任务连续 8 次全红，报的是
+    `p95_ms +33.9%（基线 53.9）；p99_ms +18.6%（基线 81.1）`。基线量于
+    `Linux-6.17.0-1022-azure / 4 核`，而 runner 日志写着本轮是
+    `Linux-7.0.0-1018-aws`、`Cloud: AWS`、`Region: us-east-1` ——
+    **跨云厂商 + 跨内核**，绝对值本来就不可比，却仍被 10% 的容忍带判成"劣化"。
+
+    ## 为什么不返回"不可比"
+
+    `check_comparability` 一旦把机器算进去，CI 上的 R3 会**永久** `[SKIP]`
+    （见模块 docstring）。这里返回的是**告警理由**：判定照做、百分比照打印，
+    但这条判据不足以拦人 —— 与 `--r3-advisory` 的语义完全一致。
+
+    ## 缺字段时返回 None
+
+    "没记机器"不是"机器相同"，也不是"机器不同"：老快照没有 `platform`，
+    此时无从判断，保持原有行为（正常判劣化）。宁可漏报一次机型漂移，
+    也不要凭猜测把一次真劣化降级掉。
+    """
+    baked = baseline_platform or {}
+    now = current_platform or {}
+    baked_os, now_os = baked.get("platform"), now.get("platform")
+    if not baked_os or not now_os:
+        return None
+    same_os = baked_os == now_os
+    baked_cpu, now_cpu = baked.get("cpu_count"), now.get("cpu_count")
+    same_cpu = baked_cpu is None or now_cpu is None or baked_cpu == now_cpu
+    if same_os and same_cpu:
+        return None
+    return f"基线量于 {baked_os} / {baked_cpu} 核，本轮是本机 {now_os} / {now_cpu} 核"
+
+
 def apply(snap: dict, expect_label: str | None = None, kind: str = "perf") -> dict:
     """把快照写进本机 `baselines` 表，返回写入的那份快照。
 
@@ -127,5 +181,8 @@ def apply(snap: dict, expect_label: str | None = None, kind: str = "perf") -> di
         str(snap.get("run_id") or "snapshot"),
         snap["metrics"],
         config=snap["config"],
+        # 机器一起存回来：否则判定时无从发现"基线是另一台机器量的"，
+        # 而这正是 P-33（CI 连续 8 次全红）的根因。
+        platform=snap.get("platform") or {},
     )
     return snap

@@ -441,6 +441,49 @@ class TestPerfGate:
         assert r3.passed and "全部指标在容忍带内" in r3.message
         assert "噪声主导" not in r3.message, "没劣化就别提噪声，那是噪音（字面意义的）"
 
+    def test_machine_mismatch_downgrades_r3_but_keeps_the_verdict(self):
+        """基线量在另一台机器上：劣化照旧算、照旧打印，但不拦人（P-33）。
+
+        CI 连续 8 次定时任务全红，红的是「基线来自 Azure 4 核机、本轮跑在
+        AWS 新内核上」。基线数字本身没错，错的是拿它比不同机器。
+        """
+        deltas = analysis.compare_to_baseline({"p95_ms": 200.0}, {"p95_ms": 100.0})
+        report = gate.evaluate_perf(
+            _perf_run(p95_ms=200.0),
+            {"metrics": {"p95_ms": 100.0}},
+            deltas,
+            RULES,
+            platform_mismatch="基线量于 Linux-6.17.0-1022-azure / 4 核，本轮是本机 Linux-7.0.0-1018-aws / 4 核",
+        )
+        r3 = next(r for r in report.results if r.rule_id == "R3-baseline-degradation")
+        assert not r3.passed, "只报数不等于判定通过"
+        assert r3.severity == gate.WARNING
+        assert not r3.skipped, "它真的判了，不该混进 skip"
+        assert "相对基线劣化 1 项" in r3.message and "p95_ms" in r3.message
+        assert "不是同一台机器" in r3.message and "azure" in r3.message, r3.message
+        assert "不要为了变绿调阈值" in r3.message
+        assert not report.blocked and r3 in report.failed
+
+    def test_machine_mismatch_does_not_fire_without_degradation(self):
+        """没劣化就别提机器：那是噪音（字面意义的），会训练人忽略警告。"""
+        deltas = analysis.compare_to_baseline({"p95_ms": 100.0}, {"p95_ms": 100.0})
+        report = gate.evaluate_perf(
+            _perf_run(p95_ms=100.0),
+            {"metrics": {"p95_ms": 100.0}},
+            deltas,
+            RULES,
+            platform_mismatch="基线量于 A，本轮是本机 B",
+        )
+        r3 = next(r for r in report.results if r.rule_id == "R3-baseline-degradation")
+        assert r3.passed and "不是同一台机器" not in r3.message
+
+    def test_machine_mismatch_never_touches_absolute_thresholds(self):
+        """跨机器降级只动 R3：R1 错误率与 R2 绝对 P95 该拦还是拦。"""
+        report = gate.evaluate_perf(
+            _perf_run(error_rate=0.05, p95_ms=9999.0), None, [], RULES, platform_mismatch="基线量于 A，本轮是本机 B"
+        )
+        assert report.blocked, "绝对阈值是兜底线，跨机器降级不该动它们"
+
     def test_small_sample_is_warning_only(self):
         """样本不足只警告。
 
@@ -727,6 +770,20 @@ class TestStore:
         b = store.get_baseline("perf", "lab")
         assert b["config"]["items"] == 20000
         assert b["config"]["step_users"] == [10, 20]
+
+    def test_baseline_records_the_machine_that_measured_it(self):
+        """基线要连「量出它的那台机器」一起存：否则以后分不清「变慢了」和「换了机器」。"""
+        store.set_baseline(
+            "perf", "lab", "r1", {"p95_ms": 10.0}, platform={"platform": "Linux-6.17.0-1022-azure", "cpu_count": 4}
+        )
+        b = store.get_baseline("perf", "lab")
+        assert b["platform"]["platform"] == "Linux-6.17.0-1022-azure"
+        assert b["platform"]["cpu_count"] == 4
+
+    def test_baseline_without_platform_reads_as_empty(self):
+        """老调用方式不传 machine 时读成空 dict（→ 判定报「无从判断」，不当作不一致）。"""
+        store.set_baseline("perf", "lab3", "r1", {"p95_ms": 10.0})
+        assert store.get_baseline("perf", "lab3")["platform"] == {}
 
     def test_baseline_without_config_reads_as_empty(self):
         """不带 config 的老调用方式仍可用，但快照读出来是空 dict（→ 校验报 unknown）。"""

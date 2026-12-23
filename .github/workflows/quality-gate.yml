@@ -677,9 +677,27 @@ jobs:
         # 这一轮的数据只给看板用：门禁在 perf-gate 里已经判过了，
         # 这里要的是"这次提交在图上落一个点"。参数取小值，别让看板 job
         # 变成第二个 45 分钟的长跑。
+        #
+        # label 必须与 perf-gate **一致**（`ci-perf`），不能另起一个：
+        # 基线表主键是 `(kind, label)`，`store.get_baseline("perf", label)` 精确匹配。
+        # 这里原先写 `--label ci-dashboard`，而基线 import 进来的是 `ci-perf` →
+        # 取不到基线 → R3 打 `[SKIP] 未设置基线` → R1/R2/R4/R5 全 PASS →
+        # 看板显示「✅ 放行」，而 CI 那边同一个提交是红的。
+        # 于是出现最难查的那种分裂：**CI 红、看板绿**。
+        # R3 开关也必须与 perf-gate 一致（定时任务上 blocking），否则两条链判的是
+        # 两套标准 —— 那样就算 label 对齐了，看板照样可能显示一个 CI 没给过的结论。
+        # 时长仍取 5s（不动）：它不参与 `check_comparability`，改它只是让看板 job 变慢。
+        #
+        # `|| true` 保留：这一轮的**判定结论**已经入库（run.status / gate_results），
+        # 看板要显示的是那个结论；不必因为 R3 红了就掐掉发布 ——
+        # 恰恰是红了的那一轮最需要被看见。
         run: |
-          python platform_cli.py run --label ci-dashboard --items 20000 \
-            --step-users 10 20 --step-duration 5 --r3-advisory || true
+          R3_FLAG="--r3-advisory"
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            R3_FLAG=""
+          fi
+          python platform_cli.py run --label ci-perf --items 20000 \
+            --step-users 10 20 --step-duration 5 $R3_FLAG || true
 
       - name: 导出静态看板（并入历史）
         run: |

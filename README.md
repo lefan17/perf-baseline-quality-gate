@@ -563,6 +563,13 @@ $env:QUALITY_DB = "<下载下来的 quality.db>"
 再提交快照。用开发机的数字去当 CI 的基线，判出来的红绿反映的是**两台机器形状不同**，
 不是代码好坏 —— P-15 记录的那次红就是这么来的。**CI 从不改基线，它只提供证据。**
 
+> **基线绑定机型：换 runner 必须重设基线。** 这组容忍带只对「同一台机器上两轮之间」成立。
+> 2026-10-26 起 CI 连续 8 次定时任务全红就是这么来的：基线量于
+> `Linux-6.17.0-1022-azure / 4 核`，runner 已换成 `Linux-7.0.0-1018-aws`（AWS / us-east-1）。
+> 判定链会自己比一次机型（`baseline.platform_mismatch`）：不一致时 **R3 降级为只报数
+> 并打醒目警告**，而不是硬红 —— 但降级不等于问题解决，基线仍要人按上面的路子重设。
+> **不要为了变绿调阈值**，那是调参直到它说 PASS（P-33）。
+
 **没选 artifact / 存储分支，理由**：`quality-db-and-reports` 由**同一个 run 自己**的
 `platform-tests` job 上传，跨 job 下载拿到的是本轮刚建的库（`baselines` 表恒空）——
 这正是原来的缺陷；存储分支则要求给 CI `contents: write`，等于给它一个"改基线"的能力，
@@ -652,7 +659,7 @@ node_modules，是它最后没人维护的常见原因。
 |---|---|---|---|---|
 | `R1-error-rate` | blocking | 错误率 > 1% | 服务已经在报错 | `run`（性能门禁） |
 | `R2-p95-absolute` | blocking | P95 > 300 ms | 兜底线，防止基线本身已经烂了 | `run` |
-| `R3-baseline-degradation` | blocking（CI 上降为 warning，见下） | 相对基线劣化 > 10% | **慢慢变慢**（本平台核心价值）。**没有基线时以 `[SKIP]`（warning）出现** —— 「跳过」不是「通过」，不许长得像「比过了没劣化」；两轮配置不可比（数据量/并发/场景/报表实现不同，或老基线没有配置快照）时同样以 `[SKIP]` 出现，判定为"无法判定可比性"而**不给劣化百分比**。**CI 上用 `--r3-advisory`：劣化照旧算、照旧打印、照旧入库，但不拦人** —— 容忍带是在开发机按 P95 定的，runner 上 p99/max 的轮间波动远大于它（4 轮 3 红），这条判据在那里不足以区分劣化与噪声（P-16） | `run` |
+| `R3-baseline-degradation` | blocking（CI 上降为 warning，见下） | 相对基线劣化 > 10% | **慢慢变慢**（本平台核心价值）。**没有基线时以 `[SKIP]`（warning）出现** —— 「跳过」不是「通过」，不许长得像「比过了没劣化」；两轮配置不可比（数据量/并发/场景/报表实现不同，或老基线没有配置快照）时同样以 `[SKIP]` 出现，判定为"无法判定可比性"而**不给劣化百分比**。**CI 上用 `--r3-advisory`：劣化照旧算、照旧打印、照旧入库，但不拦人** —— 容忍带是在开发机按 P95 定的，runner 上 p99/max 的轮间波动远大于它（4 轮 3 红），这条判据在那里不足以区分劣化与噪声（P-16）。**另外：基线量在另一台机器上时（`platform` / `cpu_count` 不一致），R3 同样降级为只报数** —— 跨云厂商/跨内核的绝对值本就不可比，红的是机型差异而不是代码变慢（P-33）。降级只在真的判出劣化时发生，R1/R2 不受影响 | `run` |
 | `R4-sample-size` | warning | 样本 < 2000 | 用太少样本下结论 | `run` |
 | `R5-tail-jitter` | warning | P99/P95 > 4（同一梯度内配对计算） | 尾部抖动异常 | `run` |
 | `P0-probe-data-equivalence` | blocking | `agg` 与 `n1` 返回的数据不一致 | **两个实现语义不等价时，谁快谁慢没有意义**。取不到响应体或覆盖面不足时以 `[SKIP]`（warning）出现在报告里，判定为"无法判定"而不是"一致" | `probe`（N+1 缺陷探针） |
@@ -743,7 +750,7 @@ $ pytest tests/ -q
 | 测试文件 | 用例数 | 覆盖 |
 |---|---:|---|
 | `test_engine.py` | 18 | 分位数算法（nearest-rank）、Runner、样本合并、场景 ID 范围、worker 种子接线 |
-| `test_platform.py` | 77 | 基线对比、拐点定位、flaky 分析、全部 12 条门禁规则、尾比口径与绝对值口径各报一次、基线可比性、R3 只报数模式 |
+| `test_platform.py` | 82 | 基线对比、拐点定位、flaky 分析、全部 12 条门禁规则、尾比口径与绝对值口径各报一次、基线可比性、R3 只报数模式 |
 | `test_sut_api.py` | 20 | 被测服务功能（含**两种实现数据一致性交叉校验**）+ 临时目录回收 |
 | `test_probes.py` | 3 | 性能缺陷探针（真实数据量 20 000） |
 | `test_cache_layer.py` | 11 | Redis 缓存层：命中 / 负缓存挡穿透 / 写后失效 / `-ERR` 不等于不可用 / 无 Redis 时降级为 `backend=none` |
@@ -753,7 +760,7 @@ $ pytest tests/ -q
 | `test_dashboard.py` | 21 | 看板渲染接线（折线真的被画出来，不是定义了没用）+ 汇总口径单一来源 + 静态快照导出（不泄露本机路径） |
 | `test_r3_end_to_end.py` | 2 | R3 端到端：真的压一轮、真的比基线、真的会变红（`sut` + `perf` 标记） |
 | `test_rules_single_source.py` | 10 | 阈值只有一个住址（`gate_rules.yaml`），改 YAML 真的会改判定 |
-| `test_baseline_snapshot.py` | 26 | 基线快照 `baseline export/import`：缺文件 / 损坏 / 版本不认识 / label 不符 / 配置不可比 / 记的是量出基线的机器 / 只报数模式 |
+| `test_baseline_snapshot.py` | 31 | 基线快照 `baseline export/import`：缺文件 / 损坏 / 版本不认识 / label 不符 / 配置不可比 / 记的是量出基线的机器 / 只报数模式 |
 | `test_check_coverage_script.py` | 25 | 门禁脚本自身的契约：配置缺失要退 1、排除路径写错要报错、失败按百分比升序、JSON 里改低 1pp 必须被抓到 |
 | `test_cli_commands.py` | 35 | 走 `main()` 真调每个子命令（当场抓到 `trend` 在干净库上抛 `no such table`；`gate` 对 probe 轮必须按自己的 kind 取到基线） |
 | `test_engine_runner.py` | 15 | `Runner` 真跑：起 stdlib `ThreadingHTTPServer`、真开线程池、真丢热身样本、真把 500 记成失败样本、种子真的按 worker 拆开 |

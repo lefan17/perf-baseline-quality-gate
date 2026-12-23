@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from metrics import analysis, gate, store  # noqa: E402
+from metrics import analysis, baseline as baseline_snapshot, gate, store  # noqa: E402
 
 app = FastAPI(title="Quality Dashboard", version="1.0.0")
 DEFAULT_RULES = ROOT / "gate_rules.yaml"
@@ -158,7 +158,13 @@ def api_gate(run_id: str, rules: str | None = None) -> dict:
     deltas = analysis.compare_to_baseline(merged, baseline["metrics"], loaded_rules) if baseline else []
     # 可比性也走单点：口径不同时不报劣化百分比，而是把 R3 标成 SKIP。
     comparability = analysis.check_comparability(run_config, baseline.get("config"), loaded_rules) if baseline else None
-    report = gate.evaluate_perf(merged, baseline, deltas, loaded_rules, comparability)
+    # 跨机器（P-33）：看板必须和 CI 给出同一个结论 —— 基线量在另一台机器上时
+    # R3 同样是「只报数不拦人」，否则线上又会出现「CI 红、看板绿」。
+    with store.tx() as conn:
+        prow = conn.execute("SELECT platform_json FROM runs WHERE run_id=?", (run_id,)).fetchone()
+    current_platform = json.loads(prow["platform_json"] or "{}") if prow else {}
+    mismatch = baseline_snapshot.platform_mismatch(baseline.get("platform"), current_platform) if baseline else None
+    report = gate.evaluate_perf(merged, baseline, deltas, loaded_rules, comparability, platform_mismatch=mismatch)
     return {
         "run_id": run_id,
         "label": label,
