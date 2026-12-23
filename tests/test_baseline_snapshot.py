@@ -189,6 +189,40 @@ class TestSnapshotFormat:
         assert snap["platform"]["platform"] == "Linux-6.17"
         assert snap["config"]["items"] == 20000
 
+    def test_platform_mismatch_names_both_machines(self):
+        """机器不一致时必须说清「基线量于哪台、本轮是哪台」，否则人无从判断该不该重设。"""
+        why = baseline.platform_mismatch(
+            {"platform": "Linux-6.17.0-1022-azure", "cpu_count": 4},
+            {"platform": "Linux-7.0.0-1018-aws", "cpu_count": 4},
+        )
+        assert why and "azure" in why and "aws" in why
+
+    def test_platform_mismatch_is_silent_when_machines_agree(self):
+        same = {"platform": "Linux-7.0.0-1018-aws", "cpu_count": 4}
+        assert baseline.platform_mismatch(dict(same), dict(same)) is None
+
+    def test_platform_mismatch_speaks_up_when_core_count_differs(self):
+        """内核同名但核数不同也不是同一台机器 —— 4 核与 16 核的 P95 不可直接比。"""
+        assert baseline.platform_mismatch(
+            {"platform": "Linux-7.0.0-1018-aws", "cpu_count": 4},
+            {"platform": "Linux-7.0.0-1018-aws", "cpu_count": 16},
+        )
+
+    def test_platform_mismatch_is_unknown_not_mismatched(self):
+        """没记机器（老快照）时不下结论：宁可漏报一次机型漂移，也不误降一次真劣化。"""
+        assert baseline.platform_mismatch({}, {"platform": "Linux-7.0.0-1018-aws"}) is None
+        assert baseline.platform_mismatch({"platform": "Linux-6.17"}, {}) is None
+        assert baseline.platform_mismatch(None, None) is None
+
+    def test_import_keeps_the_machine_from_the_snapshot(self):
+        """`import` 必须把快照里的机器一起存进库 —— 否则判定时无从发现换了 runner。"""
+        store.set_baseline("perf", "m-lab", "r1", dict(BASELINE_METRICS), config=dict(CONFIG))
+        snap = baseline.snapshot_of("perf", "m-lab", {"platform": "Linux-6.17.0-1022-azure", "cpu_count": 4})
+        assert snap is not None
+        baseline.apply(snap, expect_label="m-lab")
+        got = store.get_baseline("perf", "m-lab")
+        assert got is not None and got["platform"]["platform"] == "Linux-6.17.0-1022-azure"
+
     def test_snapshot_of_returns_none_without_a_baseline(self):
         """没有基线时导出必须是 None，而不是造一条空基线出来。"""
         assert baseline.snapshot_of("perf", "nope") is None

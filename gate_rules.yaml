@@ -38,6 +38,18 @@ perf:
   # 多跑几轮把 CV 量准，或把容忍带放大到 3σ ≈ 13.2%（代价是漏报更多）。
   #
   # 换机器/换容器后应当重跑 noise 重新定。论证见 docs/度量口径.md 第二节。
+  #
+  # **基线绑定机型。** 下面这组容忍带只对"同一台机器上两轮之间"成立。
+  # 拿 A 机器量的基线去比 B 机器上的本轮，百分比描述的是两台机器的形状差，
+  # 不是代码好坏 —— 2026-10-26 起 CI 连续 8 次定时任务全红就是这么来的：
+  # 基线量于 `Linux-6.17.0-1022-azure / 4 核`，runner 已换成
+  # `Linux-7.0.0-1018-aws`（AWS / us-east-1），跨云厂商 + 跨内核。
+  #
+  # 处置：**换 runner 必须重设基线**（`baseline set` + `baseline export` 并提交
+  # `baselines/<label>.json`）。判定链会自己比一次机型：不一致时 R3 降级为
+  # 只报数并打醒目警告（`metrics/baseline.platform_mismatch`），而不是硬红 ——
+  # 但降级不等于问题解决，基线仍然要人重设。
+  # 不要为了变绿调下面的数字：那是调参直到它说 PASS。
   tolerance:
     degradation_pct: 0.10      # 延迟类（P95/P99/mean/max）涨幅超过它算劣化
     rps_degradation_pct: 0.10  # RPS 方向相反：掉超过它算劣化

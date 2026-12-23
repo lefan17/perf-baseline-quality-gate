@@ -308,7 +308,13 @@ def _row_diffs(agg_rows: list[dict], n1_rows: list[dict]) -> tuple[list[str], in
 
 
 def evaluate_perf(
-    run_metrics: dict, baseline: dict | None, deltas: list, rules: dict, comparability=None, r3_advisory: bool = False
+    run_metrics: dict,
+    baseline: dict | None,
+    deltas: list,
+    rules: dict,
+    comparability=None,
+    r3_advisory: bool = False,
+    platform_mismatch: str | None = None,
 ) -> GateReport:
     """性能门禁。
 
@@ -323,6 +329,12 @@ def evaluate_perf(
     `r3_advisory` 把 R3 从 blocking 降为只报数（`severity=WARNING`，仍
     `passed=False`、仍打印劣化项与百分比、仍入库）。它**不改任何阈值** ——
     改的只是"这条判据在这一环境下算不算数"。
+
+    `platform_mismatch` 非空时（由 `baseline.platform_mismatch()` 算出：
+    基线量在另一台机器上），同样把 R3 降为只报数，但理由不同 —— 不是噪声，
+    而是**跨机器绝对值不可比**。这是 P-33 的修法：CI 连续 8 次定时任务全红，
+    红的是"基线来自 Azure 的 4 核机、本轮跑在 AWS 的新内核上"，不是代码变慢。
+    降级只发生在**真的判出劣化**时；没有劣化就照旧 PASS，不制造假警报。
 
     为什么需要它：容忍带 10% 是在开发机上按 P95 的轮间波动定的（见
     `gate_rules.yaml` 与 `docs/度量口径.md`）。CI runner 上同一份配置连跑几轮，
@@ -444,14 +456,27 @@ def evaluate_perf(
                 if degraded and r3_advisory
                 else ""
             )
+            # 跨机器：基线量在另一台机器上。绝对值不可直接比，百分比照打印，
+            # 但不拿它拦人 —— 否则红的是机型差异，不是代码。
+            machine = (
+                f"⚠ 基线与本轮不是同一台机器（{platform_mismatch}）：跨机器的绝对值不可比，"
+                "这条判据降级为只报数，不拦人。确认是机型漂移就显式重设基线"
+                "（`baseline set` + `baseline export` 并提交快照），不要为了变绿调阈值。"
+                if degraded and platform_mismatch
+                else ""
+            )
             message = f"相对基线劣化 {len(degraded)} 项：{detail}"
             if advisory:
                 message = f"{message}；⚠ {advisory}"
+            if machine:
+                message = f"{message}；{machine}"
             report.results.append(
                 RuleResult(
                     rule_id="R3-baseline-degradation",
                     passed=not degraded,
-                    severity=WARNING if r3_advisory else BLOCKING,
+                    # 只报数的两种来源：噪声主导（r3_advisory）与跨机器（platform_mismatch）。
+                    # 两者都不改阈值、不改判定结果，只改"这条判据算不算拦人"。
+                    severity=WARNING if (r3_advisory or machine) else BLOCKING,
                     message=message,
                     observed={d.metric: d.current for d in degraded},
                     expected=f"涨幅均 ≤ 容忍带",

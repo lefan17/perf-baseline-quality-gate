@@ -29,6 +29,10 @@ sys.path.insert(0, str(ROOT))
 from bench.engine import Runner  # noqa: E402
 from bench.scenarios import build_engine_mix, configure_item_range, engine_single  # noqa: E402
 from metrics import analysis, baseline, gate, store  # noqa: E402
+
+# 单独引一次函数：`cmd_run` / `cmd_gate` 里的局部变量 `baseline` 是**基线 dict**，
+# 会遮蔽同名模块 —— 写 `baseline.platform_mismatch(...)` 会变成 dict 上取属性。
+from metrics.baseline import platform_mismatch  # noqa: E402
 from sut.server_ctl import start_sut  # noqa: E402
 
 REPORTS_DIR = ROOT / "reports"
@@ -281,7 +285,18 @@ def cmd_run(args: argparse.Namespace) -> int:
         # 基线可比性：口径不同（数据量/并发/场景/报表实现）时，劣化百分比没有意义。
         comparability = analysis.check_comparability(config, baseline.get("config"), rules) if baseline else None
 
-        report = gate.evaluate_perf(run_metrics, baseline, deltas, rules, comparability, r3_advisory=args.r3_advisory)
+        # 基线量在另一台机器上？那不是「变慢了」，是「两台机器不同」（P-33）：
+        # 照旧打印劣化项与百分比，但 R3 降级为只报数并打醒目警告。
+        mismatch = platform_mismatch(baseline.get("platform"), info) if baseline else None
+        report = gate.evaluate_perf(
+            run_metrics,
+            baseline,
+            deltas,
+            rules,
+            comparability,
+            r3_advisory=args.r3_advisory,
+            platform_mismatch=mismatch,
+        )
         store.add_gate_results(run_id, [r.as_dict() for r in report.results])
         status = "failed" if report.blocked else "passed"
         store.finish_run(run_id, status, {"knee": knee, **run_metrics})
@@ -294,7 +309,8 @@ def cmd_run(args: argparse.Namespace) -> int:
         print(f"\n[report] {out_path}")
         print(report.render())
         if args.set_baseline:
-            store.set_baseline("perf", label, run_id, run_metrics, config=config)
+            # 机器一起存：否则以后判定时分不清「变慢了」和「换了台机器量」。
+            store.set_baseline("perf", label, run_id, run_metrics, config=config, platform=info)
             print(f"[baseline] 已把本轮设为基线 kind=perf label={label} run_id={run_id}")
         emit(
             args,
@@ -652,7 +668,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
     comparability = (
         analysis.check_comparability(_run_config(args.run_id), baseline.get("config"), rules) if baseline else None
     )
-    report = gate.evaluate_perf(merged, baseline, deltas, rules, comparability, r3_advisory=args.r3_advisory)
+    # 跨机器（P-33）：基线量在另一台机器上时，劣化照打印但 R3 降级为只报数。
+    mismatch = (
+        platform_mismatch(baseline.get("platform"), _run_platform(args.run_id) or platform_info()) if baseline else None
+    )
+    report = gate.evaluate_perf(
+        merged, baseline, deltas, rules, comparability, r3_advisory=args.r3_advisory, platform_mismatch=mismatch
+    )
     store.add_gate_results(args.run_id, [r.as_dict() for r in report.results])
     print(f"run_id={args.run_id} label={label}")
     print(report.render())
@@ -734,7 +756,15 @@ def cmd_baseline(args: argparse.Namespace) -> int:
         if metrics is None:
             print(f"run {run_id} 没有可用的指标", file=sys.stderr)
             return 2
-        store.set_baseline(kind, args.label, run_id, metrics, config=_run_config(run_id))
+        # 记「量出这条基线的那台机器」，不是「执行 set 的这台」（见 _run_platform）。
+        store.set_baseline(
+            kind,
+            args.label,
+            run_id,
+            metrics,
+            config=_run_config(run_id),
+            platform=_run_platform(run_id) or platform_info(),
+        )
         print(f"[baseline] kind={kind} label={args.label} run_id={run_id}")
         # 两个 P95 口径都印出来，否则设基线的人分不清存下的是
         # 「尾比最大的梯度」还是「最慢的梯度」——R2 判的是后者。
@@ -830,8 +860,13 @@ def _baseline_import(args: argparse.Namespace) -> int:
         # 换机器绝对数字必然不同，那会把 CI 上的 R3 变成永久 SKIP。
         print(
             f"           该基线量于 {bake.get('platform')} / {bake.get('cpu_count')} 核；"
-            f"本轮是本机 {platform_info().get('platform')} —— 机器不同时绝对值不可直接比"
+            f"本轮是本机 {platform_info().get('platform')} / {platform_info().get('cpu_count')} 核 —— 机器不同时绝对值不可直接比"
         )
+        if platform_mismatch(bake, platform_info()):
+            print(
+                "           ⚠ 机器不一致：本轮 R3 会照旧打印劣化项与百分比，但降级为只报数（不拦人）。"
+                "确认是机型漂移就显式重设基线，不要调阈值。"
+            )
     emit(args, {"action": "import", "kind": kind, "label": args.label, "path": str(path), "run_id": snap["run_id"]})
     return 0
 

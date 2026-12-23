@@ -90,6 +90,11 @@ CREATE TABLE IF NOT EXISTS baselines (
     -- users=20 items=5254 与 current users=80 items=900 直接比出
     -- "p95 +40.0% 劣化"—— 两轮根本不可比。老库由 `_migrate()` 补列。
     config_json TEXT NOT NULL DEFAULT '{}',
+    -- 量出这条基线的那台机器（platform / cpu_count / machine）。
+    -- 有了它，判定时才能发现"基线是另一台机器量的"——跨机型的绝对值不可比，
+    -- 这是 P-33 的修法：不是判不可比（那会让 CI 上的 R3 永久 SKIP），
+    -- 而是如实降级为只报数并打印醒目警告。老库由 `_migrate()` 补列。
+    platform_json TEXT NOT NULL DEFAULT '{}',
     PRIMARY KEY (kind, label)
 );
 
@@ -132,6 +137,18 @@ def tx():
         conn.close()
 
 
+def _add_baseline_platform_column(conn) -> None:
+    """给 `baselines` 补 `platform_json` 列（幂等）。
+
+    与 `_add_baseline_config_column` 同一套理由：`CREATE TABLE IF NOT EXISTS`
+    对已存在的表什么都不做，老库必须靠 `ALTER TABLE ... ADD COLUMN` 才能拿到新列。
+    这一列存的是**量出这条基线的那台机器**，判定时用来发现「换了 runner」。
+    """
+    cols = {row["name"] for row in conn.execute("PRAGMA table_info(baselines)")}
+    if "platform_json" not in cols:
+        conn.execute("ALTER TABLE baselines ADD COLUMN platform_json TEXT NOT NULL DEFAULT '{}'")
+
+
 def _add_baseline_config_column(conn) -> None:
     """给 `baselines` 补 `config_json` 列（幂等）。
 
@@ -148,6 +165,7 @@ def init_db() -> None:
     with tx() as conn:
         conn.executescript(SCHEMA)
         _add_baseline_config_column(conn)
+        _add_baseline_platform_column(conn)
 
 
 # --------------------------------------------------------------------------- #
@@ -265,23 +283,39 @@ def get_baseline(kind: str, label: str) -> dict | None:
         # 老库/手工插入的行可能是 '{}'，统一读成空 dict：
         # "没有配置记录"和"配置是空的"对可比性校验是同一种处境。
         "config": json.loads(row["config_json"] or "{}"),
+        # 量出这条基线的那台机器（platform / cpu_count / machine）。
+        # 老库/手工插入的行可能是 '{}'："没记机器"不是"机器相同"，
+        # 判定时按「无从判断」处理，不当作不一致。
+        "platform": json.loads(row["platform_json"] or "{}"),
     }
 
 
-def set_baseline(kind: str, label: str, run_id: str, metrics: dict, config: dict | None = None) -> None:
+def set_baseline(
+    kind: str,
+    label: str,
+    run_id: str,
+    metrics: dict,
+    config: dict | None = None,
+    platform: dict | None = None,
+) -> None:
     """设定基线。`config` 是被测配置快照（items / report_mode / step_users）。
 
     不带 `config` 的老调用方式仍然可用（写空快照），但那意味着**这条基线没法
     参与可比性校验** —— 校验会以 `skipped` 报"无法判定"，而不是默默放行。
+
+    `platform` 是**量出这条基线的那台机器**。它不参与"可比/不可比"的判定
+    （拿机器不同就判不可比会让 CI 上的 R3 永久 SKIP），但判定时要拿它和
+    本轮机器比一次：不一致说明绝对值不可直接比，R3 降级为只报数并醒目告警
+    （见 `metrics/baseline.platform_mismatch`）。
     """
     init_db()
     with tx() as conn:
         conn.execute(
-            "INSERT INTO baselines(kind, label, run_id, set_at, metrics_json, config_json)"
-            " VALUES (?,?,?,?,?,?)"
+            "INSERT INTO baselines(kind, label, run_id, set_at, metrics_json, config_json, platform_json)"
+            " VALUES (?,?,?,?,?,?,?)"
             " ON CONFLICT(kind, label) DO UPDATE SET run_id=excluded.run_id,"
             " set_at=excluded.set_at, metrics_json=excluded.metrics_json,"
-            " config_json=excluded.config_json",
+            " config_json=excluded.config_json, platform_json=excluded.platform_json",
             (
                 kind,
                 label,
@@ -289,6 +323,7 @@ def set_baseline(kind: str, label: str, run_id: str, metrics: dict, config: dict
                 now_iso(),
                 json.dumps(metrics, ensure_ascii=False),
                 json.dumps(config or {}, ensure_ascii=False),
+                json.dumps(platform or {}, ensure_ascii=False),
             ),
         )
 
