@@ -17,7 +17,7 @@
 
 # ---- 静态检查 ----
 ruff==0.17.1
-mypy==2.4.0
+mypy==2.5.0
 
 # ---- 锁文件生成（requirements.lock）----
 pip-tools==7.6.2
