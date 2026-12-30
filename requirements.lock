@@ -26,7 +26,7 @@ coverage==7.16.2
     # via
     #   -r requirements.txt
     #   pytest-cov
-fastapi==0.143.0
+fastapi==0.143.2
     # via -r requirements.txt
 h11==0.16.0
     # via uvicorn
@@ -54,6 +54,8 @@ pydantic-core==2.50.1
     # via pydantic
 pygments==2.21.0
     # via pytest
+pymysql==1.1.1
+    # via -r requirements.txt
 pytest==9.1.1
     # via
     #   -r requirements.txt
