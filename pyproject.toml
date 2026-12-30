@@ -47,7 +47,7 @@ dependencies = [
 # 首次在可联网机器上装好后，应当立刻把它们钉死，理由同 requirements.txt 头部。
 dev = [
     "ruff==0.17.1",
-    "mypy==2.4.0",
+    "mypy==2.5.0",
     "pip-tools==7.6.2",
     "pre-commit",
     "pip-audit",
