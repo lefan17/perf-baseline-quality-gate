@@ -56,7 +56,7 @@ pygments==2.21.0
     # via pytest
 pymysql==1.1.1
     # via -r requirements.txt
-pytest==9.1.1
+pytest==9.2.0
     # via
     #   -r requirements.txt
     #   pytest-cov
