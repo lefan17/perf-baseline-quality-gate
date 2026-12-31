@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>性能基线 · 质量门禁看板</title>
+<style>
+ :root { color-scheme: light dark; }
+ body { font-family: -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+        margin: 0; padding: 28px; background:#0d1117; color:#e6edf3; }
+ h1 { font-size: 20px; margin: 0 0 4px; }
+ h2 { font-size: 15px; margin: 28px 0 10px; color:#9da7b3; font-weight:600;
+       text-transform: uppercase; letter-spacing:.06em; }
+ .muted { color:#8b949e; }
+ .mono { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+ table { border-collapse: collapse; width: 100%; font-size: 13px; }
+ th, td { padding: 7px 10px; border-bottom: 1px solid #21262d; text-align: left; }
+ th { color:#9da7b3; font-weight:600; font-size: 12px; }
+ td.num { text-align: right; font-variant-numeric: tabular-nums; }
+ .badge { padding:1px 7px; border-radius: 10px; font-size: 11px; }
+ .ok { background:#133620; color:#3fb950; } .bad { background:#3d1418; color:#f85149; }
+ .warn { background:#3a2d10; color:#d29922; }
+ ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.8; }
+ .note { background:#161b22; border:1px solid #21262d; border-radius:6px;
+          padding:12px 14px; font-size:12.5px; line-height:1.7; color:#9da7b3; }
+ code { background:#161b22; padding:1px 5px; border-radius:4px; font-size:12px; }
+</style></head><body>
+<h1>性能基线 · 质量门禁看板</h1>
+<p class="muted mono">静态快照 · 生成于 2026-12-31 05:41:01 +0000 · 数据源 quality.db（CI 本轮）</p>
+
+<h2>最近运行</h2>
+<table><thead><tr><th>run_id</th><th>类型</th><th>标签</th><th>状态</th>
+<th>P95(ms)</th><th>P99(ms)</th><th>RPS</th><th>错误率</th><th>开始时间</th></tr></thead>
+<tbody><tr><td class="mono">perf-20261231-054048-b0bdb6</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">67.2</td><td class="num">95.8</td><td class="num">670.8</td><td class="num">0.00%</td><td class="muted">2026-12-31T05:40:48</td></tr><tr><td class="mono">perf-20261231-053439-53256b</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">98.7</td><td class="num">137.3</td><td class="num">421.0</td><td class="num">0.00%</td><td class="muted">2026-12-31T05:34:40</td></tr><tr><td class="mono">perf-20261231-052821-8b0070</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">61.0</td><td class="num">91.7</td><td class="num">724.0</td><td class="num">0.00%</td><td class="muted">2026-12-31T05:28:21</td></tr><tr><td class="mono">perf-20261231-052223-7f3e43</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">100.0</td><td class="num">141.8</td><td class="num">423.6</td><td class="num">0.00%</td><td class="muted">2026-12-31T05:22:23</td></tr><tr><td class="mono">perf-20261230-163734-1fbd3c</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">72.1</td><td class="num">101.4</td><td class="num">424.5</td><td class="num">0.00%</td><td class="muted">2026-12-30T16:37:34</td></tr><tr><td class="mono">perf-20261230-162908-7056e9</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">74.3</td><td class="num">105.3</td><td class="num">396.6</td><td class="num">0.00%</td><td class="muted">2026-12-30T16:29:08</td></tr><tr><td class="mono">perf-20261230-162305-863e25</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">91.8</td><td class="num">119.0</td><td class="num">451.4</td><td class="num">0.00%</td><td class="muted">2026-12-30T16:23:05</td></tr><tr><td class="mono">perf-20261230-161609-b21ed7</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">102.2</td><td class="num">145.1</td><td class="num">415.1</td><td class="num">0.00%</td><td class="muted">2026-12-30T16:16:09</td></tr><tr><td class="mono">perf-20261230-150611-9e56a1</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">47.0</td><td class="num">63.3</td><td class="num">655.2</td><td class="num">0.00%</td><td class="muted">2026-12-30T15:06:11</td></tr><tr><td class="mono">perf-20261228-113739-483482</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">98.3</td><td class="num">139.6</td><td class="num">443.5</td><td class="num">0.00%</td><td class="muted">2026-12-28T11:37:40</td></tr><tr><td class="mono">perf-20261223-140039-d8ee92</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">71.8</td><td class="num">194.5</td><td class="num">620.9</td><td class="num">0.00%</td><td class="muted">2026-12-23T14:00:40</td></tr><tr><td class="mono">perf-20261223-135410-781013</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">66.2</td><td class="num">93.4</td><td class="num">459.9</td><td class="num">0.00%</td><td class="muted">2026-12-23T13:54:10</td></tr><tr><td class="mono">perf-20261223-134216-ea72ae</td><td>perf</td><td>ci-perf</td><td><span class="badge ok">passed</span></td><td class="num">74.3</td><td class="num">107.4</td><td class="num">424.4</td><td class="num">0.00%</td><td class="muted">2026-12-23T13:42:16</td></tr><tr><td class="mono">perf-20261221-104148-65f074</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">71.4</td><td class="num">100.8</td><td class="num">436.2</td><td class="num">0.00%</td><td class="muted">2026-12-21T10:41:49</td></tr><tr><td class="mono">perf-20261214-192347-efed74</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">64.7</td><td class="num">88.0</td><td class="num">660.7</td><td class="num">0.00%</td><td class="muted">2026-12-14T19:23:47</td></tr><tr><td class="mono">perf-20261207-133340-7663a2</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">97.5</td><td class="num">133.5</td><td class="num">441.9</td><td class="num">0.00%</td><td class="muted">2026-12-07T13:33:40</td></tr><tr><td class="mono">perf-20261130-134724-214116</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">100.3</td><td class="num">141.9</td><td class="num">435.4</td><td class="num">0.00%</td><td class="muted">2026-11-30T13:47:24</td></tr><tr><td class="mono">perf-20261123-124851-65337a</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">76.9</td><td class="num">103.8</td><td class="num">430.5</td><td class="num">0.00%</td><td class="muted">2026-11-23T12:48:51</td></tr><tr><td class="mono">perf-20261116-112512-288230</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">61.8</td><td class="num">90.9</td><td class="num">733.9</td><td class="num">0.00%</td><td class="muted">2026-11-16T11:25:12</td></tr><tr><td class="mono">perf-20261109-113847-d62e6c</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">60.1</td><td class="num">85.3</td><td class="num">569.9</td><td class="num">0.00%</td><td class="muted">2026-11-09T11:38:47</td></tr><tr><td class="mono">perf-20261102-114310-23eeab</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">66.5</td><td class="num">87.2</td><td class="num">392.5</td><td class="num">0.00%</td><td class="muted">2026-11-02T11:43:10</td></tr><tr><td class="mono">perf-20261025-062937-ff6228</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">134.6</td><td class="num">378.4</td><td class="num">417.9</td><td class="num">0.00%</td><td class="muted">2026-10-25T06:29:37</td></tr><tr><td class="mono">perf-20261025-053041-c19638</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">128.4</td><td class="num">183.1</td><td class="num">344.2</td><td class="num">0.00%</td><td class="muted">2026-10-25T05:30:41</td></tr><tr><td class="mono">perf-20261025-052255-29fa59</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">106.2</td><td class="num">148.3</td><td class="num">427.5</td><td class="num">0.00%</td><td class="muted">2026-10-25T05:22:55</td></tr><tr><td class="mono">perf-20261025-051743-5e24c4</td><td>perf</td><td>ci-dashboard</td><td><span class="badge ok">passed</span></td><td class="num">115.6</td><td class="num">550.0</td><td class="num">410.7</td><td class="num">0.00%</td><td class="muted">2026-10-25T05:17:43</td></tr></tbody></table>
+
+<h2>P95 趋势</h2>
+<div style="margin:6px 0 14px"><div class="mono" style="margin-bottom:3px">perf/ci-perf <span class="muted">P95 走势（13 轮）· 持平</span></div><svg width="420" height="44" role="img"><polyline points="2.0,22.2 36.7,28.1 71.3,24.0 106.0,4.8 140.7,42.0 175.3,2.0 210.0,9.5 244.7,22.2 279.3,23.8 314.0,3.6 348.7,31.8 383.3,4.5 418.0,27.4" fill="none" stroke="#2f81f7" stroke-width="1.6"/></svg></div><div style="margin:6px 0 14px"><div class="mono" style="margin-bottom:3px">perf/ci-dashboard <span class="muted">P95 走势（12 轮）· 持平</span></div><svg width="420" height="44" role="img"><polyline points="2.0,12.2 39.8,17.3 77.6,5.3 115.5,2.0 153.3,38.6 191.1,42.0 228.9,41.1 266.7,33.0 304.5,20.4 342.4,21.9 380.2,39.5 418.0,35.9" fill="none" stroke="#2f81f7" stroke-width="1.6"/></svg></div>
+
+<h2>当前基线</h2>
+<ul><li><span class="mono">perf/ci-perf</span> → perf-20261223-134129-79ea91，P95 72.2ms，RPS 644.4，<span class="muted">set 2026-12-31T05:40:47</span></li></ul>
+
+<h2>flaky 用例</h2>
+<ul><li class="muted">没有达到 flaky 判定的用例（需要 ≥6 次执行且结果摇摆）</li></ul>
+
+<h2>接口</h2>
+<div class="note">
+<code>GET /api/runs?kind=perf&amp;label=...</code> 运行列表 ·
+<code>GET /api/runs/&lt;run_id&gt;</code> 单轮明细（含各梯度与门禁结果）<br>
+<code>GET /api/trend?label=...</code> 趋势序列与方向 ·
+<code>GET /gate?run_id=...</code> 门禁判定（CI 直接调）<br>
+<code>GET /api/cases/flaky</code> flaky 清单
+</div>
+
+<h2>看板在看什么</h2>
+<div class="note">
+P95 比平均值值得看：平均值会被少数极快的请求拉平，而用户抱怨的永远是长尾。
+RPS 掉、P95 涨、错误率起 —— 这三件事同时出现才是"容量到顶"，
+单独一项抖动通常是噪声（本平台的口径里 10% 以内算持平）。
+</div>
+</body></html>
