@@ -9,7 +9,9 @@ annotated-doc==0.0.5
 annotated-types==0.8.0
     # via pydantic
 anyio==4.15.1
-    # via starlette
+    # via
+    #   fastapi
+    #   starlette
 attrs==26.1.0
     # via
     #   jsonschema
@@ -26,7 +28,7 @@ coverage==7.18.1
     # via
     #   -r requirements.txt
     #   pytest-cov
-fastapi==0.143.2
+fastapi==0.169.0
     # via -r requirements.txt
 h11==0.16.0
     # via uvicorn
