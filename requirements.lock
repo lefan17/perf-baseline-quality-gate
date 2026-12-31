@@ -24,7 +24,7 @@ click==8.5.0
     # via uvicorn
 colorama==0.4.6
     # via pytest
-coverage==7.16.2
+coverage==7.18.1
     # via
     #   -r requirements.txt
     #   pytest-cov
@@ -58,13 +58,13 @@ pygments==2.21.0
     # via pytest
 pymysql==1.1.1
     # via -r requirements.txt
-pytest==9.1.1
+pytest==9.2.0
     # via
     #   -r requirements.txt
     #   pytest-cov
 pytest-cov==7.1.0
     # via -r requirements.txt
-pyyaml==6.0.3
+pyyaml==6.0.5
     # via -r requirements.txt
 referencing==0.37.0
     # via

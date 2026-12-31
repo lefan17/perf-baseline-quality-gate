@@ -16,12 +16,12 @@ uvicorn==0.54.0
 # ---- 压测引擎与接口调用 ----
 requests==2.34.2
 # ---- 平台自身测试 ----
-pytest==9.1.1
+pytest==9.2.0
 pytest-cov==7.1.0
-coverage==7.16.2
+coverage==7.18.1
 # ---- 契约校验 ----
 jsonschema==4.26.0
-PyYAML==6.0.3
+PyYAML==6.0.5
 PyMySQL==1.1.1
 # 说明 1：本平台的压测引擎是自研的（bench/engine.py），不依赖 Locust。
 #   理由见 README「为什么不用 Locust，而要自己写引擎」。
