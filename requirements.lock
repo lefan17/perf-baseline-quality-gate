@@ -22,7 +22,7 @@ click==8.5.0
     # via uvicorn
 colorama==0.4.6
     # via pytest
-coverage==7.16.2
+coverage==7.18.1
     # via
     #   -r requirements.txt
     #   pytest-cov
